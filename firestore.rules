@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // 0. Global Safety Net & Helpers
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Server-side check: used when the backend performs actions
+    // Since we use signInAnonymously() on the server, the server is an anonymous user.
+    function isServer() {
+      return isSignedIn() && (
+        request.auth.token.firebase.sign_in_provider == 'anonymous' ||
+        request.auth.token.provider_id == 'anonymous' ||
+        request.auth.token.firebase.provider_id == 'anonymous'
+      );
+    }
+
+    // Role check (requires a DB read)
+    function isAdmin() {
+      return isSignedIn() && (
+        isServer() ||
+        (request.auth.token.email == 'boshiou@gmail.com' && request.auth.token.email_verified == true) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isVerified() {
+      return isSignedIn() && (isServer() || request.auth.token.email_verified == true);
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Users
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) || isServer();
+      allow update: if isServer() || (isOwner(userId) && (
+        // Prevent role escalation and point manipulation via client
+        !incoming().diff(existing()).affectedKeys().hasAny(['role', 'points'])
+      ));
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Services
+    // -------------------------------------------------------------------------
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if isServer() || (isSignedIn() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['teacher', 'admin']
+      ));
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Appointments
+    // -------------------------------------------------------------------------
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn();
+      allow create, update: if isServer() || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Reviews
+    // -------------------------------------------------------------------------
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isServer() || (isSignedIn() && incoming().clientId == request.auth.uid);
+      allow update, delete: if isAdmin() || (isServer());
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Transactions (Server Only)
+    // -------------------------------------------------------------------------
+    match /transactions/{txId} {
+      allow read: if isServer() || isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if isServer() || isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Availability
+    // -------------------------------------------------------------------------
+    match /availability/{teacherId} {
+      allow read: if true;
+      allow write: if isServer() || isOwner(teacherId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. Configs & Templates
+    // -------------------------------------------------------------------------
+    match /pointPackages/{packageId} {
+      allow read: if true;
+      allow write: if isServer() || isAdmin();
+    }
+
+    match /serviceTemplates/{templateId} {
+      allow read: if true;
+      allow write: if isServer() || isAdmin();
+    }
+
+    match /redemptions/{redemptionId} {
+      allow read: if isServer() || isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if isServer() || isAdmin();
+    }
+
+    match /system/{docId} {
+      allow read: if true;
+      allow write: if isServer() || isAdmin();
+    }
+
+    match /diag/{id} {
+      allow read, write: if true; // Diagnostic collection
+    }
+  }
+}

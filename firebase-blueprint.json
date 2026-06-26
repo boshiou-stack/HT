@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user in the system (Admin, Teacher, or Client)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "teacher", "client"] },
+        "status": { "type": "string", "enum": ["active", "suspended"], "default": "active" },
+        "name": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "avatar": { "type": "string", "description": "Custom profile picture URL" },
+        "specialties": { "type": "array", "items": { "type": "string" }, "description": "List of teacher's expertise" },
+        "bio": { "type": "string", "description": "Short tagline or bio" },
+        "detailedBio": { "type": "string", "description": "Full personal introduction" },
+        "points": { "type": "number", "default": 0, "description": "Current balance in points" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "name"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "A booking item/service provided by a teacher",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "points": { "type": "number", "description": "Cost in points" },
+        "duration": { "type": "number", "description": "Duration in minutes" },
+        "teacherId": { "type": "string" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "points", "duration", "teacherId"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "A booking record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled", "completed"] },
+        "teacherMarkedCompleted": { "type": "boolean", "default": false },
+        "clientConfirmedCompleted": { "type": "boolean", "default": false },
+        "hasReview": { "type": "boolean", "default": false },
+        "points": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "clientId", "teacherId", "serviceId", "startTime", "endTime", "status", "points"]
+    },
+    "PointPackage": {
+      "title": "PointPackage",
+      "description": "Packages for buying points",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "points": { "type": "number" },
+        "price": { "type": "number", "description": "Price in real currency (TWD)" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "points", "price", "active"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Record of point changes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["purchase", "spend", "refund", "admin_adj"] },
+        "points": { "type": "number" },
+        "description": { "type": "string" },
+        "referenceId": { "type": "string", "description": "ID of related appointment or stripe session" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "points", "createdAt"]
+    },
+    "Availability": {
+      "title": "Availability",
+      "description": "Availability schedule for a teacher",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string" },
+        "weekly": {
+          "type": "object",
+          "description": "Map of day index (0-6) to array of time strings",
+          "properties": {
+            "0": { "type": "array", "items": { "type": "string" } },
+            "1": { "type": "array", "items": { "type": "string" } },
+            "2": { "type": "array", "items": { "type": "string" } },
+            "3": { "type": "array", "items": { "type": "string" } },
+            "4": { "type": "array", "items": { "type": "string" } },
+            "5": { "type": "array", "items": { "type": "string" } },
+            "6": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "exceptions": {
+          "type": "object",
+          "description": "Map of date strings (YYYY-MM-DD) to array of time strings",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "required": ["teacherId"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User review for a service",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "appointmentId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "status": { "type": "string", "enum": ["visible", "hidden"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "appointmentId", "clientId", "teacherId", "serviceId", "rating", "comment", "status"]
+    },
+    "ServiceTemplate": {
+      "title": "ServiceTemplate",
+      "description": "Predefined service templates managed by admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "defaultDuration": { "type": "number" },
+        "category": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "active"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/services/{serviceId}": { "schema": "Service", "description": "Services offered by teachers" },
+    "/appointments/{appointmentId}": { "schema": "Appointment", "description": "Booking records" },
+    "/availability/{teacherId}": { "schema": "Availability", "description": "Teacher availability schedules" },
+    "/reviews/{reviewId}": { "schema": "Review", "description": "Service reviews" },
+    "/serviceTemplates/{templateId}": { "schema": "ServiceTemplate", "description": "Admin-managed service templates" },
+    "/pointPackages/{packageId}": { "schema": "PointPackage", "description": "Available point packages" },
+    "/transactions/{transactionId}": { "schema": "Transaction", "description": "Point balance transactions" }
+  }
+}
